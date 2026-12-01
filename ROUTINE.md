@@ -84,18 +84,35 @@ sends directly — no draft/Apps-Script relay needed. (Earlier issues believed o
 possible; that may have been true once, or may have been a mistaken assumption — either way,
 send_message now returns a message id on success. If it errors on some future run, fall back to
 mcp__Gmail__create_draft and note the fallback in the next issue's colophon.)
-Still do NOT attempt to attach the PDF/MP3 inline: this has been tried and reliably fails
-(base64-encoding either file, even the ~120KB PDF, blows past the session's context budget well
-before the MP3 is even considered). Instead:
-  1. Commit today's PDF and MP3 (and the rendered HTML) to the repo root and push to main (see
-     CONTINUITY below) BEFORE composing the email, so the commit SHA is known.
-  2. Link to them in the email body as GitHub blob URLs pinned to that commit SHA, e.g.
+UPDATE, issue No. 43 (2026-12-01): mcp__Gmail__send_message's `attachments` field accepts a file
+reference in the form `sha256:<64-hex-sha256-of-the-file>:<absolute-path>` instead of inline
+base64 — the app resolves the file at send time, so it never costs context budget the way
+manually base64-encoding did. This worked cleanly for both the ~180KB PDF and the ~5MB MP3
+(combined email sizeEstimate ~7MB, well under the 25MB cap); confirmed via mcp__Gmail__get_message
+that both attachments landed. So: attach both files this way going forward. Still also commit
+the PDF/MP3/HTML to the repo and include GitHub blob URLs pinned to the commit SHA in the body as
+a backup (see CONTINUITY below for the commit step) — belt-and-suspenders, costs nothing extra,
+and covers the case where the attachment mechanism regresses on some future run.
+  GitHub blob URL pattern:
        https://github.com/nepatel/the-615/blob/<commit-sha>/daily-brief-YYYY-MM-DD.pdf
        https://github.com/nepatel/the-615/blob/<commit-sha>/daily-brief-audio-YYYY-MM-DD.mp3
-     (nepatel/the-615 is a public repo, so these resolve with no sign-in required.)
+     (nepatel/the-615 is a public repo, so these resolve with no sign-in required, even from a
+     branch that hasn't been merged to main — see the branch note below.)
 Send to: neelhpatel94@gmail.com
   Subject: The 6:15 — [Day, Month D]
-  Body: the three-line summary of the top items, the audio length, and the two links above.
+  Body: the three-line summary of the top items, the audio length, and the two backup links above.
+  Attach: the PDF and the MP3, via the sha256 file-reference mechanism above.
+
+BRANCH NOTE (issue No. 43): this session's harness assigned a dedicated per-session branch
+(claude/epic-darwin-<id>) and explicitly forbade pushing anywhere else without permission, which
+conflicts with this file's older instruction (below, under CONTINUITY) to push straight to main.
+`git ls-remote` showed every prior issue's branch tip (claude/epic-darwin-<id>) exactly matches a
+commit that *also* landed on main — i.e. the established pattern is: push to your assigned
+session branch, and something outside the session (not this routine) promotes it to main
+afterward. Issue No. 43 followed that pattern: committed and pushed to its assigned branch only,
+did not touch main directly, and used that branch's commit SHA for the GitHub blob links above.
+Future issues should do the same — push to whatever branch the harness assigns for that session,
+not to main by name, unless a future environment has no such per-session branch constraint.
 
 === CONTINUITY ===
 Before overwriting it, if daily-brief/latest.md already exists, copy it to
